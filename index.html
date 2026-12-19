@@ -187,7 +187,8 @@ const rateFor=m=>S.tiers.find(t=>t.id===tierSrc(m).id)||S.tiers[0];
 const rate=()=>rateFor(S.activeMonth);
 function calcWeek(w){const r=rateFor(w.start.slice(0,7));let pokok=0,lembur=0,hadir=0;
   w.days.forEach(d=>{if(d.status==="hadir"){pokok+=r.harian;hadir++}lembur+=(d.jamBiasa||0)*r.lemburBiasa+(d.jamMerah||0)*r.lemburMerah});
-  const bonus=r.bonus*hadir;return{pokok,lembur,bonus,hadir,total:pokok+lembur+bonus}}
+  const hangus=w.days.some(d=>d.status==="izin"||d.status==="alpha");
+  const bonus=hangus?0:r.bonus*hadir;return{pokok,lembur,bonus,hadir,hangus,total:pokok+lembur+bonus}}
 const payday=w=>addDays(parse(w.start),9); // cut-off Kamis–Rabu, cair Sabtu
 function incomeInfo(){
   const r=rateFor(mk(today0()));
@@ -757,7 +758,7 @@ function vGaji(){
       ${d.status==="hadir"?`<input id="jb-${w.id}-${di}" type="number" min="0" step="0.5" placeholder="0" value="${d.jamBiasa||""}" data-ch="jam" data-k="jamBiasa" data-id="${w.id}" data-i="${di}" aria-label="Jam lembur biasa ${DAYS[di]}">`:d.status==="lembur_merah"?`<input id="jm-${w.id}-${di}" type="number" min="0" step="0.5" placeholder="0" value="${d.jamMerah||""}" data-ch="jam" data-k="jamMerah" data-id="${w.id}" data-i="${di}" style="color:var(--amber)" aria-label="Jam lembur merah ${DAYS[di]}">`:`<span class="tiny sub">—</span>`}</div>`).join("")}</div>
     ${ui.editDay&&ui.editDay.wid===w.id?dayEditor(w,ui.editDay.i):""}
     ${ui.slip===w.id?(()=>{const t=slipText(w);return`<div class="stack" style="gap:8px"><textarea id="slipBox" class="slip" readonly rows="${t.split("\n").length}" aria-label="Slip gaji">${esc(t)}</textarea><div class="row"><button class="btn teal" data-act="copySlip" data-id="${w.id}">Salin slip</button><span id="slipMsg" class="small teal"></span></div></div>`})():""}
-    <div class="tiny sub row" style="gap:14px">Pokok <b style="color:var(--ink)">${rp(x.c.pokok)}</b> Lembur <b style="color:var(--ink)">${rp(x.c.lembur)}</b> Bonus hadir (${x.c.hadir} hari) <b style="color:var(--ink)">${rp(x.c.bonus)}</b></div>
+    <div class="tiny sub row" style="gap:14px">Pokok <b style="color:var(--ink)">${rp(x.c.pokok)}</b> Lembur <b style="color:var(--ink)">${rp(x.c.lembur)}</b> Bonus hadir (${x.c.hadir} hari) <b style="color:var(--ink)">${rp(x.c.bonus)}</b>${x.c.hangus?` <span class="coral">· hangus karena ada izin/alpha</span>`:""}</div>
   </section>`}).join(""):`<div class="flat empty">Belum ada minggu tercatat di ${mLabel(m)}.</div>`}
   <div class="row"><button class="btn teal" data-act="addWeek">+ Tambah minggu</button><span class="sub tiny">Ketuk nama hari / tanggal untuk ubah tanggal, jam lembur, catatan, atau hapus.</span></div>
   ${rincian(m)}
@@ -767,14 +768,14 @@ function vGaji(){
   <section class="stack"><div class="row between"><h2>Referensi tarif</h2><div class="row"><button class="btn teal" data-act="addTier">+ Tambah referensi</button><button class="link" data-act="resetTiers">Kembalikan angka bawaan</button></div></div>
    <div class="raised tbl-wrap" style="padding:4px"><table style="min-width:520px"><thead><tr><th>Nama referensi</th><th>Upah harian</th><th>Bonus hadir</th><th>Lembur biasa</th><th>Lembur merah</th><th></th></tr></thead>
    <tbody>${S.tiers.map(x=>`<tr style="${x.id===r.id?"background:var(--tint)":""}"><td><input id="tl-${x.id}" value="${esc(x.label)}" data-ch="tierLabel" data-id="${x.id}" aria-label="Nama referensi" style="width:130px;padding:5px 7px;font-size:12px;font-weight:600"></td>${["harian","bonus","lemburBiasa","lemburMerah"].map(k=>`<td><input id="t-${x.id}-${k}" type="number" min="0" value="${x[k]}" data-ch="tier" data-id="${x.id}" data-k="${k}" style="width:100px;padding:5px 7px;font-size:12px"></td>`).join("")}<td style="white-space:nowrap">${x.custom?(ui.confirm==="tr:"+x.id?`<button class="btn coral" data-act="delTier" data-id="${x.id}" style="padding:5px 10px">Hapus</button><button class="link" data-act="noconfirm">Batal</button>`:`<button class="link coral" data-act="confirm" data-v="tr:${x.id}">Hapus</button>`):""}</td></tr>`).join("")}</tbody></table></div>
-   <div class="sub tiny">Baris yang disorot dipakai untuk ${mLabel(m)}. Ubah angka sesuai slip gaji, atau tambah referensi baru kalau tarif berubah (misalnya kenaikan UMK). Mengubah angka referensi ikut mengubah semua bulan yang memakainya. Bonus hadir dihitung per hari hadir; lembur merah tidak dihitung hadir.</div></section>`
+   <div class="sub tiny">Baris yang disorot dipakai untuk ${mLabel(m)}. Ubah angka sesuai slip gaji, atau tambah referensi baru kalau tarif berubah (misalnya kenaikan UMK). Mengubah angka referensi ikut mengubah semua bulan yang memakainya. Bonus hadir dihitung per hari hadir; lembur merah tidak dihitung hadir. Kalau dalam satu minggu ada hari Izin atau Alpha, bonus hadir minggu itu hangus otomatis (Libur tidak mempengaruhi).</div></section>`
 }
 
 function slipText(w){const r=rateFor(w.start.slice(0,7)),c=calcWeek(w),st=parse(w.start),en=addDays(st,6),pd=payday(w);
   const jb=w.days.reduce((a,d)=>a+(d.jamBiasa||0),0),jm=w.days.reduce((a,d)=>a+(d.jamMerah||0),0),line="-".repeat(40);
   const L=["SLIP GAJI MINGGUAN",`Periode : ${dShort(st)} – ${dShort(en)} ${en.getFullYear()}`,`Cair    : ${dShort(pd)} ${pd.getFullYear()}`,`Tarif   : ${r.label}`,line,
     `Upah pokok   ${c.hadir} hari × ${rp(r.harian)}`,`             = ${rp(c.pokok)}`,
-    `Bonus hadir  ${c.hadir} hari × ${rp(r.bonus)}`,`             = ${rp(c.bonus)}`];
+    c.hangus?`Bonus hadir  HANGUS (ada izin/alpha)`:`Bonus hadir  ${c.hadir} hari × ${rp(r.bonus)}`,`             = ${rp(c.bonus)}`];
   if(jb)L.push(`Lembur biasa ${jb} jam × ${rp(r.lemburBiasa)}`,`             = ${rp(jb*r.lemburBiasa)}`);
   if(jm)L.push(`Lembur merah ${jm} jam × ${rp(r.lemburMerah)}`,`             = ${rp(jm*r.lemburMerah)}`);
   L.push(line,`TOTAL        ${rp(c.total)}`,"","Rincian harian:");
